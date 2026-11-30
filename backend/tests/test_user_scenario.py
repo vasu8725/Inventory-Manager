@@ -20,7 +20,7 @@ def run_user_scenario():
         cust = db.query(models.Customer).filter(models.Customer.email == "user.test@gmail.com").first()
         if not cust:
             cust = customers.create_customer(db, schemas.CustomerCreate(
-                name="Jane User", email="user.test@gmail.com", phone="+919876543210"
+                name="Jane User", email="user.test@gmail.com", phone="+919876543211"
             ))
             
         # Ensure clean SKU

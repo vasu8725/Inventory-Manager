@@ -14,6 +14,7 @@ def create_customer(customer: schemas.CustomerCreate, db: Session = Depends(data
     Register a new customer.
     
     Verifies that:
+    - Phone number is not already registered to another customer.
     - Email is unique and has valid DNS MX (Mail Exchanger) records.
     - Phone number is a valid carrier format (supports India/US).
     """
