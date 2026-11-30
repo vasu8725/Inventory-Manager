@@ -175,65 +175,6 @@ python tests/test_database_url.py
 
 > **Warning:** `test_statuses_and_deletes.py` and `test_input_hardening.py` **drop and recreate all tables** in whichever database is configured, and `test_user_scenario.py` adds test records to it. Run them only against a local or test database, never a deployed one.
 
----
-
-## Deployment (Aiven + Render)
-
-The database is a managed PostgreSQL service on [Aiven](https://aiven.io); the backend and the frontend run on [Render](https://render.com), connected to this GitHub repo. Deploy in this order, because each step needs a URL from the previous one.
-
-### 1. PostgreSQL database (Aiven)
-In the [Aiven Console](https://console.aiven.io) create a new **PostgreSQL** service (the free plan is enough for a demo). When it is running, open the service **Overview** and copy the **Service URI**. It looks like:
-
-```
-postgres://avnadmin:<password>@<host>.aivencloud.com:<port>/defaultdb?sslmode=require
-```
-
-Use it as `DATABASE_URL` as it is. The app converts the `postgres://` prefix to the `postgresql://` form SQLAlchemy needs, and `sslmode=require` makes the connection TLS-encrypted. If your Aiven service restricts IP addresses, allow `0.0.0.0/0` (Render's free tier has no fixed outbound IP).
-
-### 2. Backend (Web Service)
-**New → Web Service**, select this repo, then:
-
-| Setting           | Value     |
-| ----------------- | --------- |
-| Root Directory    | `backend` |
-| Language/Runtime  | Docker    |
-| Health Check Path | `/health` |
-
-Environment variables: `DATABASE_URL` (the Aiven Service URI from step 1), `PORT` = `8000` (matches the port in the Dockerfile) and, after step 3, `FRONTEND_URL`.
-
-Tables are created automatically on startup. Once live, open `<backend-url>/health` and expect `{"status":"healthy","database":"connected"}`. In the logs, look for `Database connection successful!`. If you see "Falling back to SQLite", `DATABASE_URL` is wrong and data will not persist.
-
-### 3. Frontend (Static Site)
-**New → Static Site**, select this repo, then:
-
-| Setting           | Value                          |
-| ----------------- | ------------------------------ |
-| Root Directory    | `frontend`                     |
-| Build Command     | `npm install && npm run build` |
-| Publish Directory | `dist`                         |
-
-Environment variable: `VITE_API_URL` = the backend URL from step 2 (no trailing slash).
-
-Under **Redirects/Rewrites**, add a **Rewrite**: source `/*`, destination `/index.html`. This makes page refreshes on routes like `/products` work (React Router).
-
-### 4. Connect them (CORS)
-In the backend service, set `FRONTEND_URL` to the frontend's URL (no trailing slash, exactly as shown in the browser) and save. Render redeploys the backend.
-
-### Configuration reference
-
-| Service  | Variable       | Value                                                                                       |
-| -------- | -------------- | ------------------------------------------------------------------------------------------- |
-| Backend  | `DATABASE_URL` | Aiven PostgreSQL Service URI (`postgres://...?sslmode=require`)                             |
-| Backend  | `PORT`         | `8000`                                                                                      |
-| Backend  | `FRONTEND_URL` | Frontend URL, e.g. `https://inventory-web.onrender.com`. Required in production, otherwise the browser blocks requests from the frontend. Comma-separate for several. |
-| Frontend | `VITE_API_URL` | Backend URL, e.g. `https://inventory-api.onrender.com`                                      |
-
-`VITE_API_URL` is baked in at build time, so trigger a frontend redeploy after changing it. Pushes to the main branch auto-deploy both services.
-
-> On Render's free tier the backend sleeps after inactivity, so the first request can take around a minute. Check Render's and Aiven's pricing pages for current free-plan limits.
-
----
-
 ## API Endpoints
 
 Interactive documentation is available at `/docs` (Swagger UI) on the backend.
