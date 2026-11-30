@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Package, Users, ShoppingCart, AlertTriangle, RefreshCw } from "lucide-react";
 import api from "../api";
 

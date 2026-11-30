@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus, Trash2, Search, Users, AlertCircle, CheckCircle, RefreshCw, Trophy, MapPin } from "lucide-react";
 import api, { parseErrorDetail } from "../api";
 import Modal from "../components/Modal";
@@ -58,7 +58,7 @@ export default function Customers() {
       if (!value.trim()) {
         error = "Email address is required.";
       } else {
-        const emailPattern = /^[\w\.-]+@[\w\.-]+\.\w+$/;
+        const emailPattern = /^[\w.-]+@[\w.-]+\.\w+$/;
         if (!emailPattern.test(value.trim())) {
           error = "Invalid email address format.";
         }
@@ -76,7 +76,7 @@ export default function Customers() {
     if (!formData.email.trim()) {
       errors.email = "Email address is required.";
     } else {
-      const emailPattern = /^[\w\.-]+@[\w\.-]+\.\w+$/;
+      const emailPattern = /^[\w.-]+@[\w.-]+\.\w+$/;
       if (!emailPattern.test(formData.email.trim())) {
         errors.email = "Invalid email address format.";
       }
