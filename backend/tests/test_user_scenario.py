@@ -13,6 +13,7 @@ from app.crud import products, customers, orders
 
 def run_user_scenario():
     print("=== RUNNING USER SCENARIO: ORDER IPHONE & DELETE AFTER SETTLE ===")
+    Base.metadata.create_all(bind=engine)  # make sure the tables exist (does not drop anything)
     db = SessionLocal()
     try:
         # 1. Setup Customer and iPhone with exactly 1 stock

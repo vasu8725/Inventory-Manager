@@ -1,7 +1,11 @@
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
 from decimal import Decimal
+import logging
 from .. import models, schemas
+
+logger = logging.getLogger(__name__)
+MAX_ORDER_TOTAL = Decimal("99999999.99")  # Numeric(10, 2) column limit
 
 def get_order(db: Session, order_id: int):
     return db.query(models.Order).filter(models.Order.id == order_id).first()
@@ -24,19 +28,24 @@ def create_order(db: Session, order_in: schemas.OrderCreate):
     
     # Process items and update product stock
     for item in order_in.items:
-        product_query = db.query(models.Product).filter(models.Product.id == item.product_id)
+        product_query = db.query(models.Product).filter(
+            models.Product.id == item.product_id,
+            models.Product.is_deleted == False  # deleted products cannot be ordered
+        )
         if db.bind.dialect.name != "sqlite":
             product_query = product_query.with_for_update()
         db_product = product_query.first()
         
         if not db_product:
+            db.rollback()
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Product with ID {item.product_id} not found."
+                detail=f"Product with ID {item.product_id} not found or no longer available."
             )
             
         # Check stock sufficiency
         if db_product.quantity_in_stock < item.quantity:
+            db.rollback()
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Insufficient inventory for product '{db_product.name}' (SKU: {db_product.sku}). Available: {db_product.quantity_in_stock}, Requested: {item.quantity}."
@@ -57,6 +66,13 @@ def create_order(db: Session, order_in: schemas.OrderCreate):
         )
         order_items.append(db_order_item)
         
+    if total_amount > MAX_ORDER_TOTAL:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Order total exceeds the maximum allowed amount."
+        )
+
     # Update customer loyalty points (1 point per $10 of order total)
     customer.points += int(total_amount // 10)
 
@@ -78,11 +94,12 @@ def create_order(db: Session, order_in: schemas.OrderCreate):
         db.commit()
         db.refresh(db_order)
         return db_order
-    except Exception as e:
+    except Exception:
         db.rollback()
+        logger.exception("Failed to place order")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"An error occurred while placing the order: {str(e)}"
+            detail="An error occurred while placing the order. Please try again."
         )
 
 def delete_order(db: Session, order_id: int):
@@ -139,11 +156,12 @@ def delete_order(db: Session, order_id: int):
     try:
         db.commit()
         return db_order
-    except Exception as e:
+    except Exception:
         db.rollback()
+        logger.exception("Failed to cancel order")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"An error occurred while deleting/cancelling the order: {str(e)}"
+            detail="An error occurred while cancelling the order. Please try again."
         )
 
 # ==================== CRON & BATCH JOBS ====================

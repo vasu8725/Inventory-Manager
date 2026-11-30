@@ -46,6 +46,11 @@ def update_product(db: Session, product_id: int, product_update: schemas.Product
     db_product = get_product(db, product_id)
     if not db_product:
         return None
+    if db_product.is_deleted:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot update a product that has been deleted."
+        )
     
     update_data = product_update.model_dump(exclude_unset=True)
     

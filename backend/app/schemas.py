@@ -3,12 +3,23 @@ from typing import List, Optional
 from decimal import Decimal
 from datetime import datetime
 
+# Limits that mirror the database columns, so oversized values are rejected with a
+# clear 422 instead of failing inside the database (HTTP 500).
+MAX_PRICE = Decimal("99999999.99")      # Numeric(10, 2)
+MAX_INT = 2147483647                    # 32-bit integer column
+
+def _clean_required_text(v: str, label: str) -> str:
+    cleaned = v.strip()
+    if not cleaned:
+        raise ValueError(f"{label} cannot be empty or whitespace only")
+    return cleaned
+
 # ==================== PRODUCT SCHEMAS ====================
 class ProductBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=255, description="Product name")
     sku: str = Field(..., min_length=1, max_length=100, description="Unique stock keeping unit code")
-    price: Decimal = Field(..., ge=0, description="Unit price of the product")
-    quantity_in_stock: int = Field(..., ge=0, description="Available stock quantity")
+    price: Decimal = Field(..., ge=0, le=MAX_PRICE, description="Unit price of the product")
+    quantity_in_stock: int = Field(..., ge=0, le=MAX_INT, description="Available stock quantity")
     brand: str = Field(default="Generic", max_length=100, description="Product brand name")
     category: str = Field(default="General", max_length=100, description="Product category classification")
     description: Optional[str] = Field(default=None, max_length=500, description="Optional detailed description")
@@ -16,10 +27,12 @@ class ProductBase(BaseModel):
     @field_validator('sku')
     @classmethod
     def validate_sku(cls, v: str) -> str:
-        cleaned = v.strip()
-        if not cleaned:
-            raise ValueError("SKU cannot be empty or whitespace only")
-        return cleaned
+        return _clean_required_text(v, "SKU")
+
+    @field_validator('name')
+    @classmethod
+    def validate_name(cls, v: str) -> str:
+        return _clean_required_text(v, "Product name")
 
 class ProductCreate(ProductBase):
     pass
@@ -27,14 +40,30 @@ class ProductCreate(ProductBase):
 class ProductUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=255)
     sku: Optional[str] = Field(None, min_length=1, max_length=100)
-    price: Optional[Decimal] = Field(None, ge=0)
-    quantity_in_stock: Optional[int] = Field(None, ge=0)
+    price: Optional[Decimal] = Field(None, ge=0, le=MAX_PRICE)
+    quantity_in_stock: Optional[int] = Field(None, ge=0, le=MAX_INT)
     brand: Optional[str] = Field(None, max_length=100)
     category: Optional[str] = Field(None, max_length=100)
     description: Optional[str] = Field(None, max_length=500)
 
-class ProductResponse(ProductBase):
+    @field_validator('name', 'sku')
+    @classmethod
+    def validate_required_text(cls, v, info):
+        if v is None:
+            return v
+        return _clean_required_text(v, "SKU" if info.field_name == "sku" else "Product name")
+
+class ProductResponse(BaseModel):
+    # Output model: plain fields only. Input rules are NOT re-applied to stored rows,
+    # so one odd row can never make a whole list endpoint fail.
     id: int
+    name: str
+    sku: str
+    price: Decimal
+    quantity_in_stock: int
+    brand: str
+    category: str
+    description: Optional[str] = None
     is_deleted: bool
 
     class Config:
@@ -120,29 +149,23 @@ def check_phone_exists(v: str) -> str:
             
     return cleaned
 
-class CustomerBase(BaseModel):
-    name: str = Field(..., min_length=1, max_length=255, description="Customer's full name")
-    email: str = Field(..., min_length=3, max_length=255, description="Unique email address. Domain must exist with valid active DNS MX records.")
-    phone: str = Field(..., min_length=1, max_length=50, description="Phone number. Must correspond to a valid Carrier plan block (supporting India/US format).")
-    address: str = Field(default="No Address Provided", max_length=500, description="Physical billing address")
-    points: int = Field(default=0, ge=0, description="Loyalty program points")
-
-    @field_validator('email')
-    @classmethod
-    def validate_email(cls, v: str) -> str:
-        return check_email_exists(v)
-
-    @field_validator('phone')
-    @classmethod
-    def validate_phone(cls, v: str) -> str:
-        return check_phone_exists(v)
-
 class CustomerCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=255, description="Customer's full name")
     email: str = Field(..., min_length=3, max_length=255, description="Unique email address. Domain must exist with valid active DNS MX records.")
     phone: str = Field(..., min_length=1, max_length=50, description="Phone number. Must correspond to a valid Carrier plan block (supporting India/US format).")
     address: Optional[str] = Field(default="No Address Provided", max_length=500, description="Physical billing address")
 
+    @field_validator('name')
+    @classmethod
+    def validate_name(cls, v: str) -> str:
+        return _clean_required_text(v, "Customer name")
+
+    @field_validator('address')
+    @classmethod
+    def validate_address(cls, v: Optional[str]) -> str:
+        cleaned = (v or "").strip()
+        return cleaned or "No Address Provided"
+
     @field_validator('email')
     @classmethod
     def validate_email(cls, v: str) -> str:
@@ -153,8 +176,15 @@ class CustomerCreate(BaseModel):
     def validate_phone(cls, v: str) -> str:
         return check_phone_exists(v)
 
-class CustomerResponse(CustomerBase):
+class CustomerResponse(BaseModel):
+    # Output model: plain fields only, so stored customers are never re-validated
+    # (the email check does a live DNS lookup, which must not run on every read).
     id: int
+    name: str
+    email: str
+    phone: str
+    address: str
+    points: int
 
     class Config:
         from_attributes = True
