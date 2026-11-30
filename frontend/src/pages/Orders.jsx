@@ -1,7 +1,19 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Plus, Trash2, Eye, ShoppingBag, ShoppingCart, User, AlertCircle, CheckCircle, RefreshCw, X, ChevronRight, Check } from "lucide-react";
 import api, { parseErrorDetail } from "../api";
 import Modal from "../components/Modal";
+
+// Phone numbers are compared by digits only, so "+91 98765-43210" equals "9876543210".
+// If both numbers have 10+ digits, the last 10 digits decide (ignores a country code).
+const digitsOnly = (v) => (v || "").replace(/\D/g, "");
+const phonesMatch = (a, b) => {
+  const da = digitsOnly(a);
+  const db = digitsOnly(b);
+  if (!da || !db) return false;
+  if (da === db) return true;
+  return da.length >= 10 && db.length >= 10 && da.slice(-10) === db.slice(-10);
+};
 
 export default function Orders() {
   const [orders, setOrders] = useState([]);
@@ -11,7 +23,13 @@ export default function Orders() {
   const [error, setError] = useState(null);
 
   // Modals
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  // Dashboard quick actions link here with ?action=new to open the create form directly
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(() => searchParams.get("action") === "new");
+  useEffect(() => {
+    if (searchParams.get("action") === "new") setSearchParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState(null);
 
@@ -79,49 +97,36 @@ export default function Orders() {
     setIsCreateModalOpen(true);
   };
 
-  const handleEmailChange = (e) => {
-    const emailVal = e.target.value;
-    setCustomerForm((prev) => ({ ...prev, email: emailVal }));
+  // Phone number is the lookup key: an existing customer is matched by phone.
+  const handlePhoneChange = (e) => {
+    const phoneVal = e.target.value;
     setFormError("");
 
-    // Real-time email validation
-    let emailErr = "";
-    if (!emailVal.trim()) {
-      emailErr = "Email address is required.";
-    } else {
-      const emailPattern = /^[\w\.-]+@[\w\.-]+\.\w+$/;
-      if (!emailPattern.test(emailVal.trim())) {
-        emailErr = "Invalid email address format.";
-      }
-    }
-    setCustomerErrors((prev) => ({ ...prev, email: emailErr }));
-
-    // Look for matching email in existing customer database
-    const existing = customers.find(
-      (c) => c.email.toLowerCase() === emailVal.trim().toLowerCase()
-    );
+    const existing = phoneVal.trim()
+      ? customers.find((c) => phonesMatch(c.phone, phoneVal))
+      : null;
 
     if (existing) {
       setMatchedCustomer(existing);
       setCustomerForm({
         name: existing.name,
-        email: emailVal,
-        phone: existing.phone,
-        address: existing.address
+        email: existing.email,
+        phone: phoneVal,
+        address: existing.address,
       });
-      // Clear other fields validation errors as it is a match
-      setCustomerErrors({ email: emailErr });
+      setCustomerErrors({});
     } else {
       if (matchedCustomer) {
-        // Clear if they typed away from a match
+        // Typed away from a match: reset the auto-filled details
         setMatchedCustomer(null);
-        setCustomerForm({
-          name: "",
-          email: emailVal,
-          phone: "",
-          address: "No Address Provided"
-        });
+        setCustomerForm({ name: "", email: "", phone: phoneVal, address: "No Address Provided" });
+      } else {
+        setCustomerForm((prev) => ({ ...prev, phone: phoneVal }));
       }
+      setCustomerErrors((prev) => ({
+        ...prev,
+        phone: phoneVal.trim() ? "" : "Phone number is required.",
+      }));
     }
   };
 
@@ -134,8 +139,12 @@ export default function Orders() {
     let err = "";
     if (name === "name" && !value.trim()) {
       err = "Customer Name is required.";
-    } else if (name === "phone" && !value.trim()) {
-      err = "Phone number is required.";
+    } else if (name === "email") {
+      if (!value.trim()) {
+        err = "Email address is required.";
+      } else if (!/^[\w.-]+@[\w.-]+\.\w+$/.test(value.trim())) {
+        err = "Invalid email address format.";
+      }
     }
     setCustomerErrors((prev) => ({ ...prev, [name]: err }));
   };
@@ -150,16 +159,21 @@ export default function Orders() {
       setNewOrderStep(2);
     } else if (newOrderStep === 2) {
       const errors = {};
+      if (!customerForm.phone.trim()) errors.phone = "Phone number is required.";
       if (!customerForm.name.trim()) errors.name = "Customer Name is required.";
       if (!customerForm.email.trim()) {
         errors.email = "Email address is required.";
-      } else {
-        const emailPattern = /^[\w\.-]+@[\w\.-]+\.\w+$/;
-        if (!emailPattern.test(customerForm.email.trim())) {
-          errors.email = "Invalid email address format.";
+      } else if (!/^[\w.-]+@[\w.-]+\.\w+$/.test(customerForm.email.trim())) {
+        errors.email = "Invalid email address format.";
+      } else if (!matchedCustomer) {
+        // New customer: the email must not already belong to someone else
+        const emailOwner = customers.find(
+          (c) => c.email.toLowerCase() === customerForm.email.trim().toLowerCase()
+        );
+        if (emailOwner) {
+          errors.email = `This email is already registered to another customer (${emailOwner.phone}). Use a different email.`;
         }
       }
-      if (!customerForm.phone.trim()) errors.phone = "Phone number is required.";
 
       setCustomerErrors(errors);
 
@@ -574,22 +588,22 @@ export default function Orders() {
             </div>
           )}
 
-          {/* Step 2: Unified Customer Form */}
+          {/* Step 2: Customer form (existing customers are matched by phone number) */}
           {newOrderStep === 2 && (
             <div className="space-y-4">
               <div className="space-y-2">
-                <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">Email Address</label>
+                <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">Phone Number</label>
                 <input
-                  type="email"
-                  name="email"
-                  placeholder="Type client email (autodetects existing accounts)..."
-                  value={customerForm.email}
-                  onChange={handleEmailChange}
-                  className={`w-full bg-gray-900 border focus:border-indigo-500 rounded-xl px-4 py-3 text-white placeholder-gray-650 outline-none text-sm transition font-mono ${
-                    customerErrors.email ? "border-red-500/80 focus:border-red-500" : "border-gray-800"
+                  type="text"
+                  name="phone"
+                  placeholder="Type client phone number (autodetects existing accounts)..."
+                  value={customerForm.phone}
+                  onChange={handlePhoneChange}
+                  className={`w-full bg-gray-900 border focus:border-indigo-500 rounded-xl px-4 py-3 text-white placeholder-gray-600 outline-none text-sm transition font-mono ${
+                    customerErrors.phone ? "border-red-500/80 focus:border-red-500" : "border-gray-800"
                   }`}
                 />
-                {customerErrors.email && <p className="text-red-400 text-xs mt-1">{customerErrors.email}</p>}
+                {customerErrors.phone && <p className="text-red-400 text-xs mt-1">{customerErrors.phone}</p>}
               </div>
 
               {matchedCustomer && (
@@ -608,8 +622,8 @@ export default function Orders() {
                   value={customerForm.name}
                   onChange={handleCustomerFieldChange}
                   disabled={!!matchedCustomer}
-                  className={`w-full bg-gray-900 border focus:border-indigo-500 rounded-xl px-4 py-2.5 text-white placeholder-gray-650 outline-none text-sm transition ${
-                    matchedCustomer ? "opacity-60 cursor-not-allowed bg-gray-955 border-gray-850" : 
+                  className={`w-full bg-gray-900 border focus:border-indigo-500 rounded-xl px-4 py-2.5 text-white placeholder-gray-600 outline-none text-sm transition ${
+                    matchedCustomer ? "opacity-60 cursor-not-allowed bg-gray-955 border-gray-850" :
                     customerErrors.name ? "border-red-500/80 focus:border-red-500" : "border-gray-800"
                   }`}
                 />
@@ -617,20 +631,20 @@ export default function Orders() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">Phone Number</label>
+                <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">Email Address</label>
                 <input
-                  type="text"
-                  name="phone"
-                  placeholder="Phone number"
-                  value={customerForm.phone}
+                  type="email"
+                  name="email"
+                  placeholder="Email address"
+                  value={customerForm.email}
                   onChange={handleCustomerFieldChange}
                   disabled={!!matchedCustomer}
-                  className={`w-full bg-gray-900 border focus:border-indigo-500 rounded-xl px-4 py-2.5 text-white placeholder-gray-600 outline-none text-sm transition ${
-                    matchedCustomer ? "opacity-60 cursor-not-allowed bg-gray-955 border-gray-850" : 
-                    customerErrors.phone ? "border-red-500/80 focus:border-red-500" : "border-gray-800"
+                  className={`w-full bg-gray-900 border focus:border-indigo-500 rounded-xl px-4 py-2.5 text-white placeholder-gray-600 outline-none text-sm transition font-mono ${
+                    matchedCustomer ? "opacity-60 cursor-not-allowed bg-gray-955 border-gray-850" :
+                    customerErrors.email ? "border-red-500/80 focus:border-red-500" : "border-gray-800"
                   }`}
                 />
-                {customerErrors.phone && <p className="text-red-400 text-xs mt-1">{customerErrors.phone}</p>}
+                {customerErrors.email && <p className="text-red-400 text-xs mt-1">{customerErrors.email}</p>}
               </div>
 
               <div className="space-y-2">

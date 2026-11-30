@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from typing import List
 from .. import crud, schemas, database
@@ -23,7 +23,7 @@ def create_order(order: schemas.OrderCreate, db: Session = Depends(database.get_
     return crud.create_order(db=db, order_in=order)
 
 @router.get("", response_model=List[schemas.OrderResponse])
-def read_orders(skip: int = 0, limit: int = 100, db: Session = Depends(database.get_db)):
+def read_orders(skip: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=500), db: Session = Depends(database.get_db)):
     """
     Retrieve past orders listing.
     

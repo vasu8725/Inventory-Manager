@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from typing import List
 from .. import crud, schemas, database
@@ -18,7 +18,7 @@ def create_product(product: schemas.ProductCreate, db: Session = Depends(databas
     return crud.create_product(db=db, product=product)
 
 @router.get("", response_model=List[schemas.ProductResponse])
-def read_products(skip: int = 0, limit: int = 100, db: Session = Depends(database.get_db)):
+def read_products(skip: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=500), db: Session = Depends(database.get_db)):
     """
     Retrieve active products list.
     

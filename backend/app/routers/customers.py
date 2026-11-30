@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from typing import List
 from .. import crud, schemas, database
@@ -14,13 +14,14 @@ def create_customer(customer: schemas.CustomerCreate, db: Session = Depends(data
     Register a new customer.
     
     Verifies that:
+    - Phone number is not already registered to another customer.
     - Email is unique and has valid DNS MX (Mail Exchanger) records.
     - Phone number is a valid carrier format (supports India/US).
     """
     return crud.create_customer(db=db, customer=customer)
 
 @router.get("", response_model=List[schemas.CustomerResponse])
-def read_customers(skip: int = 0, limit: int = 100, db: Session = Depends(database.get_db)):
+def read_customers(skip: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=500), db: Session = Depends(database.get_db)):
     """
     Retrieve a list of customers.
     

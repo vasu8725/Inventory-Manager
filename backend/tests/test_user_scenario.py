@@ -13,13 +13,14 @@ from app.crud import products, customers, orders
 
 def run_user_scenario():
     print("=== RUNNING USER SCENARIO: ORDER IPHONE & DELETE AFTER SETTLE ===")
+    Base.metadata.create_all(bind=engine)  # make sure the tables exist (does not drop anything)
     db = SessionLocal()
     try:
         # 1. Setup Customer and iPhone with exactly 1 stock
         cust = db.query(models.Customer).filter(models.Customer.email == "user.test@gmail.com").first()
         if not cust:
             cust = customers.create_customer(db, schemas.CustomerCreate(
-                name="Jane User", email="user.test@gmail.com", phone="+919876543210"
+                name="Jane User", email="user.test@gmail.com", phone="+919876543211"
             ))
             
         # Ensure clean SKU

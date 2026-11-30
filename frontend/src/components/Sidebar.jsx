@@ -1,4 +1,3 @@
-import React from "react";
 import { NavLink } from "react-router-dom";
 import { LayoutDashboard, Package, Users, ShoppingCart, BarChart2, ChevronLeft, ChevronRight, X } from "lucide-react";
 

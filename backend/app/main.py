@@ -1,3 +1,5 @@
+import os
+import logging
 from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
@@ -18,15 +20,24 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# CORS configuration to allow access from local frontend and standard hostings
+# CORS configuration: local frontend origins are allowed by default.
+# Production origins (e.g. your deployed frontend domain) can be supplied via the
+# FRONTEND_URL environment variable (comma-separated for multiple values).
+DEFAULT_ORIGINS = [
+    "http://localhost:3000",
+    "http://localhost:5173",
+    "http://localhost:8000",
+]
+extra_origins = [
+    o.strip().rstrip("/")
+    for o in os.getenv("FRONTEND_URL", "").split(",")
+    if o.strip()
+]
+allowed_origins = list(dict.fromkeys(DEFAULT_ORIGINS + extra_origins))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "https://inventory-manager-kappa-nine.vercel.app",
-        "http://localhost:3000",
-        "http://localhost:5173",
-        "http://localhost:8000",
-    ],
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -46,10 +57,11 @@ def health_check(db: Session = Depends(get_db)):
         # Perform a basic query to verify database health
         db.execute(Base.metadata.tables["products"].select().limit(1))
         return {"status": "healthy", "database": "connected"}
-    except Exception as e:
+    except Exception:
+        logging.getLogger(__name__).exception("Health check failed")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Database connection failed: {str(e)}"
+            detail="Database connection failed"
         )
 
 # Dashboard Summary Endpoint

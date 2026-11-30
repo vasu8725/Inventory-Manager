@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from "react";
-import { Package, Users, ShoppingCart, AlertTriangle, RefreshCw } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Package, Users, ShoppingCart, AlertTriangle, RefreshCw, Plus } from "lucide-react";
 import api from "../api";
 
 export default function Dashboard() {
@@ -92,19 +93,35 @@ export default function Dashboard() {
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-3xl font-extrabold tracking-tight text-white">Dashboard Overview</h2>
           <p className="text-gray-400 text-sm mt-1">Real-time statistics and stock alerts</p>
         </div>
-        <button
-          onClick={fetchDashboardData}
-          disabled={loading}
-          className="p-2.5 bg-gray-900/60 hover:bg-gray-800 border border-gray-800 rounded-xl text-gray-400 hover:text-white transition duration-200"
-          title="Refresh Data"
-        >
-          <RefreshCw className={`h-5 w-5 ${loading ? "animate-spin" : ""}`} />
-        </button>
+        <div className="flex items-center gap-3">
+          <Link
+            to="/products?action=new"
+            className="flex items-center space-x-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-500 hover:from-blue-700 hover:to-indigo-600 text-white rounded-xl text-sm font-bold shadow-lg shadow-blue-600/10 transition-all duration-200"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Add Product</span>
+          </Link>
+          <Link
+            to="/orders?action=new"
+            className="flex items-center space-x-2 px-4 py-2.5 bg-gradient-to-r from-indigo-600 to-cyan-500 hover:from-indigo-700 hover:to-cyan-600 text-white rounded-xl text-sm font-bold shadow-lg shadow-indigo-600/10 transition-all duration-200"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Create Order</span>
+          </Link>
+          <button
+            onClick={fetchDashboardData}
+            disabled={loading}
+            className="p-2.5 bg-gray-900/60 hover:bg-gray-800 border border-gray-800 rounded-xl text-gray-400 hover:text-white transition duration-200"
+            title="Refresh Data"
+          >
+            <RefreshCw className={`h-5 w-5 ${loading ? "animate-spin" : ""}`} />
+          </button>
+        </div>
       </div>
 
       {/* Grid Stats */}
