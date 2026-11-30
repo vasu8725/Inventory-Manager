@@ -6,11 +6,11 @@ A full-stack, containerized system for managing products, customers and orders, 
 
 ## Live Demo
 
-| Service      | Link                                                |
-| ------------ | --------------------------------------------------- |
-| Frontend     | TODO: add frontend URL after deployment             |
-| Backend API  | TODO: add backend URL after deployment              |
-| Swagger Docs | TODO: add backend URL, then append `/docs`          |
+| Service      | Link                                                    |
+| ------------ | ------------------------------------------------------- |
+| Frontend     | https://inventory-manager-iwe8.onrender.com/            |
+| Backend API  | https://inventory-manager-backend-229u.onrender.com/    |
+| Swagger Docs | https://inventory-manager-backend-229u.onrender.com/docs|
 
 <!-- Replace each TODO with the real Render URL once the services are deployed. -->
 
