@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Plus, Trash2, Search, Users, AlertCircle, CheckCircle, RefreshCw, Trophy, MapPin } from "lucide-react";
 import api, { parseErrorDetail } from "../api";
 import Modal from "../components/Modal";
@@ -10,7 +11,13 @@ export default function Customers() {
   const [searchQuery, setSearchQuery] = useState("");
 
   // Modal control states
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  // Dashboard quick actions link here with ?action=new to open the create form directly
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [isAddModalOpen, setIsAddModalOpen] = useState(() => searchParams.get("action") === "new");
+  useEffect(() => {
+    if (searchParams.get("action") === "new") setSearchParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Form states
   const [formData, setFormData] = useState({ 

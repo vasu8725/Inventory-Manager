@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Plus, Trash2, Eye, ShoppingBag, ShoppingCart, User, AlertCircle, CheckCircle, RefreshCw, X, ChevronRight, Check } from "lucide-react";
 import api, { parseErrorDetail } from "../api";
 import Modal from "../components/Modal";
@@ -22,7 +23,13 @@ export default function Orders() {
   const [error, setError] = useState(null);
 
   // Modals
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  // Dashboard quick actions link here with ?action=new to open the create form directly
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(() => searchParams.get("action") === "new");
+  useEffect(() => {
+    if (searchParams.get("action") === "new") setSearchParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState(null);
 
