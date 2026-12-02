@@ -13,7 +13,8 @@ def create_product(product: schemas.ProductCreate, db: Session = Depends(databas
     """
     Register a new product in the inventory database.
     
-    Verifies that the SKU code is unique. Raises HTTP 400 if the SKU already exists.
+    Raises HTTP 400 if an active product already uses the SKU. If the SKU belongs to a
+    soft-deleted product, that product is restored and overwritten with the submitted details.
     """
     return crud.create_product(db=db, product=product)
 

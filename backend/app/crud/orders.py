@@ -181,7 +181,7 @@ def settle_expired_orders(db: Session):
         else:
             created_at = created_at.astimezone(timezone.utc)
             
-        if now - created_at >= timedelta(days=7):
+        if now - created_at > timedelta(days=7):
             order.status = "settled"
             settled_count += 1
             
